@@ -10,8 +10,12 @@ bl_info = {
 
 import bpy
 
+# Public operator identifier for calls from other add-ons:
+# bpy.ops.actions_to_nla.convert_actions()
+ACTION_TO_NLA_OPERATOR_ID = "actions_to_nla.convert_actions"
+
 class ANIM_OT_actions_to_nla(bpy.types.Operator):
-    bl_idname = "anim.actions_to_nla"
+    bl_idname = ACTION_TO_NLA_OPERATOR_ID
     bl_label = "Convert Actions to NLA"
     bl_options = {'REGISTER', 'UNDO'}
     
@@ -87,7 +91,7 @@ class ANIM_PT_actions_to_nla_panel(bpy.types.Panel):
             
             layout.separator()
             
-            layout.operator("anim.actions_to_nla", 
+            layout.operator(ACTION_TO_NLA_OPERATOR_ID, 
                           text="Convert to NLA", 
                           icon='NLA')
         else:

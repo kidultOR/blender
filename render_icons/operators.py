@@ -1,4 +1,5 @@
 import bpy
+import os
 from bpy.props import CollectionProperty, StringProperty
 from bpy_extras.io_utils import ImportHelper
 
@@ -23,12 +24,88 @@ class RENDERICONS_OT_select_files(bpy.types.Operator, ImportHelper):
         props = context.scene.render_icons
         props.selected_files_dir = self.directory
 
-        # Store file list in a custom scene property as JSON
-        import json
-        file_list = [f.name for f in self.files if f.name.lower().endswith(".fbx")]
-        context.scene["render_icons_file_list"] = json.dumps(file_list)
+        props.selected_files.clear()
+        for selected_file in self.files:
+            if selected_file.name.lower().endswith(".fbx"):
+                item = props.selected_files.add()
+                item.name = selected_file.name
+                item.filepath = os.path.join(self.directory, selected_file.name)
 
-        self.report({"INFO"}, f"Selected {len(file_list)} FBX file(s)")
+        props.selected_files_index = 0
+        self.report({"INFO"}, f"Selected {len(props.selected_files)} FBX file(s)")
+        return {"FINISHED"}
+
+
+class RENDERICONS_OT_add_files(bpy.types.Operator, ImportHelper):
+    """Add FBX files to the current selection."""
+
+    bl_idname = "render_icons.add_files"
+    bl_label = "Add FBX Files"
+    filter_glob: StringProperty(default="*.fbx", options={"HIDDEN"})
+    files: CollectionProperty(type=bpy.types.OperatorFileListElement)
+    directory: StringProperty(subtype="DIR_PATH")
+
+    def execute(self, context):
+        props = context.scene.render_icons
+        props.selected_files_dir = self.directory
+        existing = {item.filepath for item in props.selected_files}
+        for selected_file in self.files:
+            filepath = os.path.join(self.directory, selected_file.name)
+            if selected_file.name.lower().endswith(".fbx") and filepath not in existing:
+                item = props.selected_files.add()
+                item.name = selected_file.name
+                item.filepath = filepath
+        return {"FINISHED"}
+
+
+class RENDERICONS_OT_remove_file(bpy.types.Operator):
+    bl_idname = "render_icons.remove_file"
+    bl_label = "Remove File"
+
+    def execute(self, context):
+        props = context.scene.render_icons
+        if 0 <= props.selected_files_index < len(props.selected_files):
+            props.selected_files.remove(props.selected_files_index)
+            props.selected_files_index = min(
+                props.selected_files_index, max(0, len(props.selected_files) - 1)
+            )
+        return {"FINISHED"}
+
+
+class RENDERICONS_OT_clear_files(bpy.types.Operator):
+    bl_idname = "render_icons.clear_files"
+    bl_label = "Clear Files"
+
+    def execute(self, context):
+        props = context.scene.render_icons
+        props.selected_files.clear()
+        props.selected_files_index = 0
+        return {"FINISHED"}
+
+
+class RENDERICONS_OT_add_operator(bpy.types.Operator):
+    bl_idname = "render_icons.add_operator"
+    bl_label = "Add Operator"
+
+    def execute(self, context):
+        props = context.scene.render_icons
+        item = props.external_addons.add()
+        item.operator_key = "SHADE_SMOOTH"
+        props.external_addons_index = len(props.external_addons) - 1
+        return {"FINISHED"}
+
+
+class RENDERICONS_OT_remove_operator(bpy.types.Operator):
+    bl_idname = "render_icons.remove_operator"
+    bl_label = "Remove Operator"
+
+    def execute(self, context):
+        props = context.scene.render_icons
+        if 0 <= props.external_addons_index < len(props.external_addons):
+            props.external_addons.remove(props.external_addons_index)
+            props.external_addons_index = min(
+                props.external_addons_index, max(0, len(props.external_addons) - 1)
+            )
         return {"FINISHED"}
 
 
@@ -46,9 +123,7 @@ class RENDERICONS_OT_batch_render(bpy.types.Operator):
         props = context.scene.render_icons
         directory = props.selected_files_dir
 
-        # Retrieve file list
-        file_list_json = context.scene.get("render_icons_file_list", "[]")
-        file_list = json.loads(file_list_json)
+        file_list = list(props.selected_files)
 
         if not file_list:
             self.report({"WARNING"}, "No FBX files selected. Use 'Select FBX Files' first.")
@@ -66,7 +141,7 @@ class RENDERICONS_OT_batch_render(bpy.types.Operator):
         rendered_count = 0
 
         for filename in file_list:
-            filepath = os.path.join(directory, filename)
+            filepath = filename.filepath or os.path.join(directory, filename.name)
 
             if not os.path.isfile(filepath):
                 self.report({"WARNING"}, f"File not found: {filepath}")
@@ -80,10 +155,14 @@ class RENDERICONS_OT_batch_render(bpy.types.Operator):
                 continue
 
             # Step 2: Apply external addon if specified
-            if props.external_addon_operator:
-                addon_applicator.apply_external_operator(
-                    new_objects, props.external_addon_operator
-                )
+            operator_ids = [
+                addon_applicator.operator_id_from_key(item.operator_key)
+                for item in props.external_addons
+                if item.enabled
+            ]
+            if not operator_ids and props.external_addon_operator:
+                operator_ids = [props.external_addon_operator]
+            addon_applicator.apply_external_operators(new_objects, operator_ids)
 
             # Step 3: Position camera
             camera_utils.position_camera(

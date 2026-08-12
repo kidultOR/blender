@@ -11,12 +11,25 @@ bl_info = {
 import bpy
 from . import operators
 from . import ui
-from .properties import RenderIconsProperties
+from .properties import (
+    RenderIconsProperties,
+    RenderIconsFileItem,
+    RenderIconsAddonItem,
+)
 
 
 classes = (
+    RenderIconsFileItem,
+    RenderIconsAddonItem,
     RenderIconsProperties,
+    ui.RENDERICONS_UL_file_list,
+    ui.RENDERICONS_UL_addon_list,
     operators.RENDERICONS_OT_select_files,
+    operators.RENDERICONS_OT_add_files,
+    operators.RENDERICONS_OT_remove_file,
+    operators.RENDERICONS_OT_clear_files,
+    operators.RENDERICONS_OT_add_operator,
+    operators.RENDERICONS_OT_remove_operator,
     operators.RENDERICONS_OT_batch_render,
     ui.RENDERICONS_PT_main_panel,
     ui.RENDERICONS_PT_camera_settings,

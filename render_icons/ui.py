@@ -2,6 +2,18 @@ import bpy
 import json
 
 
+class RENDERICONS_UL_file_list(bpy.types.UIList):
+    def draw_item(self, context, layout, data, item, icon, active_data, active_property, index):
+        layout.label(text=item.name, icon="FILE")
+
+
+class RENDERICONS_UL_addon_list(bpy.types.UIList):
+    def draw_item(self, context, layout, data, item, icon, active_data, active_property, index):
+        row = layout.row(align=True)
+        row.prop(item, "enabled", text="")
+        row.prop(item, "operator_key", text="", icon="DRIVER")
+
+
 class RENDERICONS_PT_main_panel(bpy.types.Panel):
     """Main panel for the Render Icons addon."""
 
@@ -25,23 +37,21 @@ class RENDERICONS_PT_main_panel(bpy.types.Panel):
         layout.separator()
 
         # File selection
-        layout.operator("render_icons.select_files", icon="FILE_FOLDER")
-
-        # Show selected files count
-        file_list_json = context.scene.get("render_icons_file_list", "[]")
-        file_list = json.loads(file_list_json)
-        if file_list:
-            layout.label(text=f"Files selected: {len(file_list)}", icon="CHECKMARK")
-        else:
-            layout.label(text="No files selected", icon="ERROR")
+        box = layout.box()
+        box.label(text="FBX Files", icon="FILE_FOLDER")
+        box.template_list(
+            "RENDERICONS_UL_file_list", "", props, "selected_files",
+            props, "selected_files_index", rows=4,
+        )
+        row = box.row(align=True)
+        row.operator("render_icons.add_files", icon="ADD", text="Add")
+        row.operator("render_icons.remove_file", icon="REMOVE", text="Remove")
+        row.operator("render_icons.clear_files", icon="X", text="Clear")
 
         layout.separator()
-
-        # Render button
         row = layout.row()
         row.scale_y = 1.5
-        row.operator("render_icons.batch_render", icon="RENDER_STILL")
-
+        row.operator("render_icons.batch_render", icon="RENDER_STILL", text="Render Icons")
 
 class RENDERICONS_PT_camera_settings(bpy.types.Panel):
     """Sub-panel for camera positioning settings."""
@@ -79,5 +89,14 @@ class RENDERICONS_PT_addon_settings(bpy.types.Panel):
         layout = self.layout
         props = context.scene.render_icons
 
-        layout.label(text="Operator bl_idname (e.g. material.auto_assign):")
-        layout.prop(props, "external_addon_operator", text="")
+        box = layout.box()
+        box.label(text="Operators Stack", icon="MODIFIER")
+        box.template_list(
+            "RENDERICONS_UL_addon_list", "", props, "external_addons",
+            props, "external_addons_index", rows=3,
+        )
+        row = box.row(align=True)
+        row.operator("render_icons.add_operator", icon="ADD", text="Add")
+        row.operator("render_icons.remove_operator", icon="REMOVE", text="Remove")
+
+

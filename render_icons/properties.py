@@ -9,6 +9,35 @@ from bpy.props import (
 from bpy.types import PropertyGroup
 
 
+OPERATOR_CATALOG = (
+    ("SHADE_SMOOTH", "object.shade_smooth", "Shade Smooth (Blender)"),
+    ("CONVERT_ACTIONS", "actions_to_nla.convert_actions", "Convert Actions to NLA"),
+    ("CLEAN_NLA_NAMES", "anim.clean_nla_names", "Clean NLA Names"),
+    ("SETUP_MATERIAL", "material.setup_metarial", "Setup Material"),
+    ("SETUP_MATERIAL_GLB", "material.setup_material_glb", "Setup Material for GLB"),
+    ("RENDER_ICONS_BATCH", "render_icons.batch_render", "Render Icons: Batch Render"),
+)
+
+
+def get_operator_catalog(self, context):
+    return [(key, label, f"Operator ID: {operator_id}")
+            for key, operator_id, label in OPERATOR_CATALOG]
+
+
+class RenderIconsFileItem(PropertyGroup):
+    filepath: StringProperty(name="File Path", subtype="FILE_PATH")
+    name: StringProperty(name="Name")
+
+
+class RenderIconsAddonItem(PropertyGroup):
+    operator_key: EnumProperty(
+        name="Operator",
+        description="Operator to apply to imported objects",
+        items=get_operator_catalog,
+    )
+    enabled: bpy.props.BoolProperty(name="Enabled", default=True)
+
+
 class RenderIconsProperties(PropertyGroup):
     """All user-configurable properties for the addon."""
 
@@ -69,9 +98,15 @@ class RenderIconsProperties(PropertyGroup):
         step=10,
         precision=2,
     )
+    selected_files: CollectionProperty(type=RenderIconsFileItem)
+    selected_files_index: IntProperty(default=0)
+
+    external_addons: CollectionProperty(type=RenderIconsAddonItem)
+    external_addons_index: IntProperty(default=0)
+
     external_addon_operator: StringProperty(
         name="External Operator",
-        description="bl_idname of an external operator to apply to each object (e.g. 'material.auto_assign')",
+        description="Legacy single operator setting",
         default="",
     )
 

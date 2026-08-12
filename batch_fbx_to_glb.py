@@ -21,6 +21,31 @@ from bpy.types import Operator, Panel, PropertyGroup, UIList
 from bpy_extras.io_utils import ImportHelper
 
 
+# Operators from this repository that can be selected in the processing stack.
+# Keep this catalog in sync when adding a callable operator to the repository.
+OPERATOR_CATALOG = (
+    ("SHADE_SMOOTH", "object.shade_smooth", "Shade Smooth (Blender)"),
+    ("CONVERT_ACTIONS", "actions_to_nla.convert_actions", "Convert Actions to NLA"),
+    ("CLEAN_NLA_NAMES", "anim.clean_nla_names", "Clean NLA Names"),
+    ("SETUP_MATERIAL", "material.setup_metarial", "Setup Material"),
+    ("SETUP_MATERIAL_GLB", "material.setup_material_glb", "Setup Material for GLB"),
+    ("RENDER_ICONS_BATCH", "render_icons.batch_render", "Render Icons: Batch Render"),
+    ("RENDER_ICONS_SELECT", "render_icons.select_files", "Render Icons: Select Files"),
+)
+
+
+def _get_operator_catalog(self, context):
+    """Return repository operators for the operator-stack dropdown."""
+    return [(key, label, f"Operator ID: {operator_id}")
+            for key, operator_id, label in OPERATOR_CATALOG]
+
+
+def _operator_id(key):
+    """Convert a dropdown key to the actual Blender operator idname."""
+    return next(operator_id for catalog_key, operator_id, _ in OPERATOR_CATALOG
+                if catalog_key == key)
+
+
 # ---------------------------------------------------------------------------
 #  Property groups
 # ---------------------------------------------------------------------------
@@ -33,9 +58,10 @@ class BATCHEXP_FileItem(PropertyGroup):
 
 class BATCHEXP_AddonItem(PropertyGroup):
     """An addon (operator) to apply after import."""
-    operator_id: StringProperty(
+    operator_key: EnumProperty(
         name="Operator ID",
-        description="Full operator idname, e.g. object.shade_smooth",
+        description="Select an operator from this repository",
+        items=_get_operator_catalog,
     )
     enabled: BoolProperty(name="Enabled", default=True)
 
@@ -53,7 +79,7 @@ class BATCHEXP_UL_AddonList(UIList):
     def draw_item(self, context, layout, data, item, icon, active_data, active_property, index):
         row = layout.row(align=True)
         row.prop(item, "enabled", text="")
-        row.prop(item, "operator_id", text="")
+        row.prop(item, "operator_key", text="", icon='DRIVER')
 
 
 # ---------------------------------------------------------------------------
@@ -112,7 +138,7 @@ class BATCHEXP_OT_AddAddon(Operator):
     def execute(self, context):
         props = context.scene.batch_export
         item = props.addons.add()
-        item.operator_id = "object.shade_smooth"
+        item.operator_key = "SHADE_SMOOTH"
         item.enabled = True
         return {'FINISHED'}
 
@@ -173,7 +199,7 @@ class BATCHEXP_OT_Run(Operator):
         # Cache everything BEFORE the loop because scene props persist
         # but we want to be safe and avoid stale references.
         file_paths = [bpy.path.abspath(f.filepath) for f in props.files]
-        addon_ids = [a.operator_id.strip() for a in props.addons if a.enabled]
+        addon_ids = [_operator_id(a.operator_key) for a in props.addons if a.enabled]
         preset_path = props.glb_preset
 
         success = 0
